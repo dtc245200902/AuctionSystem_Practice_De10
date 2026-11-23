@@ -1,0 +1,6 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/AuctionHub.Api/AuctionHub.Api.csproj" />
+    <Project Path="src/Bidder.Client/Bidder.Client.csproj" />
+  </Folder>
+</Solution>
