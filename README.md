@@ -1,6 +1,5 @@
 # Đề tài 10: Hệ thống Đấu giá Trực tuyến (.NET 10)
 
-Bộ 3 bài thực hành **ASP.NET Core Minimal Web API**, **RESTful API & Console Client**, và **SignalR thời gian thực** viết bằng C# trên **.NET 10 (`net10.0`)** sử dụng định dạng solution `.slnx`.
 
 ---
 
