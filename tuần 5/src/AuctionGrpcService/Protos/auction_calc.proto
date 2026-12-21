@@ -1,0 +1,21 @@
+syntax = "proto3";
+
+package auctioncalc;
+
+option csharp_namespace = "AuctionGrpc";
+
+service AuctionCalculator {
+  rpc AddBidStep (CalcRequest) returns (CalcReply);
+  rpc SubtractDeposit (CalcRequest) returns (CalcReply);
+  rpc MultiplyLotTotal (CalcRequest) returns (CalcReply);
+  rpc DivideSplitShare (CalcRequest) returns (CalcReply);
+}
+
+message CalcRequest {
+  double a = 1;
+  double b = 2;
+}
+
+message CalcReply {
+  double result = 1;
+}

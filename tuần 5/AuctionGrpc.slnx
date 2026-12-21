@@ -1,0 +1,6 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/AuctionGrpcClient/AuctionGrpcClient.csproj" />
+    <Project Path="src/AuctionGrpcService/AuctionGrpcService.csproj" />
+  </Folder>
+</Solution>

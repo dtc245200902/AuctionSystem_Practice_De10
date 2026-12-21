@@ -1,0 +1,7 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/AuctionMessaging.Contracts/AuctionMessaging.Contracts.csproj" />
+    <Project Path="src/AuctionTaskSender/AuctionTaskSender.csproj" />
+    <Project Path="src/AuctionTaskWorker/AuctionTaskWorker.csproj" />
+  </Folder>
+</Solution>

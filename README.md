@@ -19,12 +19,39 @@ AuctionSystem_Practice/
 │       │   └── Program.cs
 │       └── Auction.Client/
 │           └── Program.cs
-└── tuần 3/
-    ├── AuctionSignalR.slnx
+├── tuần 3/
+│   ├── AuctionSignalR.slnx
+│   └── src/
+│       ├── AuctionHub.Api/
+│       │   └── Program.cs
+│       └── Bidder.Client/
+│           └── Program.cs
+├── tuần 4/
+│   ├── AuctionGraphql.slnx
+│   └── src/
+│       ├── AuctionGraphqlApi/
+│       │   └── Program.cs
+│       └── AuctionGraphqlClient/
+│           └── Program.cs
+├── tuần 5/
+│   ├── AuctionGrpc.slnx
+│   └── src/
+│       ├── AuctionGrpcService/
+│       │   ├── Protos/
+│       │   │   └── auction_calc.proto
+│       │   ├── Services/
+│       │   │   └── AuctionCalculatorService.cs
+│       │   └── Program.cs
+│       └── AuctionGrpcClient/
+│           └── Program.cs
+└── tuần 6/
+    ├── AuctionMessaging.slnx
     └── src/
-        ├── AuctionHub.Api/
+        ├── AuctionMessaging.Contracts/
+        │   └── Messages.cs
+        ├── AuctionTaskSender/
         │   └── Program.cs
-        └── Bidder.Client/
+        └── AuctionTaskWorker/
             └── Program.cs
 ```
 
@@ -41,12 +68,15 @@ $env:DOTNET_ROOT = "$env:USERPROFILE\.dotnet"; $env:PATH = "$env:USERPROFILE\.do
 
 > **Lưu ý:** Trên máy bật Windows Smart App Control, nếu chạy trực tiếp file `.exe` trong `bin\Debug` bị chặn thì hãy chạy thông qua `dotnet run --project ...` (hoặc `dotnet "<đường-dẫn-dll>"`).
 
-### Lệnh build cả 3 solution
+### Lệnh build cả 6 solution
 
 ```powershell
 dotnet build "tuần 1/AuctionApi.slnx"
 dotnet build "tuần 2/AuctionRest.slnx"
 dotnet build "tuần 3/AuctionSignalR.slnx"
+dotnet build "tuần 4/AuctionGraphql.slnx"
+dotnet build "tuần 5/AuctionGrpc.slnx"
+dotnet build "tuần 6/AuctionMessaging.slnx"
 ```
 
 ---
@@ -220,3 +250,125 @@ dotnet run --project src/Bidder.Client/Bidder.Client.csproj -- http://localhost:
 - **`InvokeAsync`:** Gọi bất đồng bộ phương thức trên Hub từ client và chờ server hoàn tất xử lý.
 - **`Context.ConnectionId`:** Định danh duy nhất của mỗi kết nối đang mở tại server (thay đổi sau mỗi lần kết nối lại).
 - **Giới hạn của `WithAutomaticReconnect()`:** Mặc định chỉ thử reconnect tối đa 4 lần (`0s`, `2s`, `10s`, `30s`) rồi đóng hẳn kết nối (`Closed`); không tự phát lại tin nhắn bị lỡ khi mất mạng; và do `ConnectionId` bị đổi mới nên client phải tự gọi lại `JoinAuction` trong `Reconnected` để không bị mất nhóm cũ.
+
+---
+
+## 6. Bài 4.2 – GraphQL giản lược (`tuần 4`)
+
+- **Solution:** `tuần 4/AuctionGraphql.slnx`
+- **Mã nguồn API:** `tuần 4/src/AuctionGraphqlApi/Program.cs`
+- **Mã nguồn Client:** `tuần 4/src/AuctionGraphqlClient/Program.cs`
+- **Mô hình & Kiểu dữ liệu:** `Auction(Id, Title, Seller, StartingPrice, Status)`, `GraphqlRequest(Query)`, `GraphqlResponse(Data, Errors, HasErrors)`
+
+### Endpoints
+
+| Method | Route | Mô tả |
+| :--- | :--- | :--- |
+| `GET` | `/` | Kiểm tra trạng thái dịch vụ (`{ service = "AuctionGraphqlApi", endpoint = "/graphql", status = "running" }`) |
+| `POST` | `/graphql` | Phân tích truy vấn `{ auctions { ... } }` bằng regex, trả `200 OK` kèm `data.auctions` hoặc `400 Bad Request` kèm `errors` |
+
+### Chạy API, Console Client (`5200`) & kiểm thử `curl.exe -i`
+
+**Tab 1 – Chạy API:**
+```powershell
+cd "d:\AuctionSystem_Practice\tuần 4"
+dotnet run --project src/AuctionGraphqlApi/AuctionGraphqlApi.csproj --urls http://localhost:5200
+```
+
+**Tab 2 – Chạy Console Client (tự gửi 3 truy vấn A, B, C):**
+```powershell
+cd "d:\AuctionSystem_Practice\tuần 4"
+dotnet run --project src/AuctionGraphqlClient/AuctionGraphqlClient.csproj -- http://localhost:5200
+```
+
+**Kiểm thử các ca biên bằng `curl.exe --% -i`:**
+```powershell
+# Đổi thứ tự trường -> 200 OK
+curl.exe --% -i -X POST http://localhost:5200/graphql -H "Content-Type: application/json" -d "{\"query\":\"{ auctions { status title id } }\"}"
+
+# Truy vấn rỗng -> 400 Bad Request
+curl.exe --% -i -X POST http://localhost:5200/graphql -H "Content-Type: application/json" -d "{\"query\":\"   \"}"
+
+# Sai cấu trúc -> 400 Bad Request
+curl.exe --% -i -X POST http://localhost:5200/graphql -H "Content-Type: application/json" -d "{\"query\":\"{ bids { id } }\"}"
+
+# Trùng trường (tự loại trùng) -> 200 OK
+curl.exe --% -i -X POST http://localhost:5200/graphql -H "Content-Type: application/json" -d "{\"query\":\"{ auctions { id title id } }\"}"
+
+# Sai hoa thường (Title thay vì title) -> 400 Bad Request
+curl.exe --% -i -X POST http://localhost:5200/graphql -H "Content-Type: application/json" -d "{\"query\":\"{ auctions { id Title } }\"}"
+```
+
+### Tóm tắt lý thuyết báo cáo (Bài 4.2)
+
+- **Vai trò SDL & `[Auction!]!`:** SDL mô tả hợp đồng schema tách biệt khỏi kiểu C# `Auction`; dấu `!` ngoài nghĩa là trường `auctions` luôn trả về một danh sách không `null`, còn dấu `!` trong nghĩa là từng phần tử `Auction` trong danh sách không được `null`.
+- **Vai trò 3 hàm xử lý:** `ParseAuctionFields` chuẩn hóa khoảng trắng và trích tên trường bằng regex (loại trùng, giữ thứ tự); `ShapeAuction` chọn đúng các trường được yêu cầu vào `Dictionary<string, object?>`; `ExecuteQuery` kiểm tra rỗng, cấu trúc, đối chiếu tập 5 trường hợp lệ và đóng gói `GraphqlResponse`.
+- **Lý do client dùng `JsonElement?`:** Hình dạng `data` thay đổi linh hoạt theo các trường client yêu cầu (2 trường ở A, 5 trường ở B), nên dùng `JsonElement?` giúp deserialization được mọi shape mà không cần tạo sẵn nhiều DTO cố định.
+- **Giới hạn so với engine GraphQL đầy đủ:** Dùng regex nên chưa hỗ trợ alias, fragment, nested selection, argument, variable, mutation hay schema introspection. Việc trả HTTP `400` cho query lỗi là lựa chọn học tập; các GraphQL server chuẩn thường trả HTTP `200` kèm trường `errors` trong body JSON.
+
+---
+
+## 7. Bài 5.2 – Dịch vụ tính toán gRPC (`tuần 5`)
+
+- **Solution:** `tuần 5/AuctionGrpc.slnx`
+- **Hợp đồng Protobuf:** `tuần 5/src/AuctionGrpcService/Protos/auction_calc.proto`
+- **Server:** `tuần 5/src/AuctionGrpcService/Services/AuctionCalculatorService.cs`, `tuần 5/src/AuctionGrpcService/Program.cs` (`Grpc.AspNetCore 2.85.0`)
+- **Client:** `tuần 5/src/AuctionGrpcClient/Program.cs` (`Google.Protobuf 3.37.1`, `Grpc.Net.Client 2.85.0`, `Grpc.Tools 2.86.0`)
+
+### Hợp đồng RPC (`AuctionCalculator`)
+
+| Unary RPC | Ý nghĩa trong Đề tài 10 | Đầu vào / Đầu ra |
+| :--- | :--- | :--- |
+| `AddBidStep` | Cộng bước giá (`a + b`) | `CalcRequest` -> `CalcReply` |
+| `SubtractDeposit` | Trừ tiền đặt cọc (`a - b`) | `CalcRequest` -> `CalcReply` |
+| `MultiplyLotTotal` | Nhân tổng lô đấu giá (`a * b`) | `CalcRequest` -> `CalcReply` |
+| `DivideSplitShare` | Chia đều số phần (`a / b`, `b == 0` -> `InvalidArgument`) | `CalcRequest` -> `CalcReply` |
+
+### Chạy Server & Client (`5200`, HTTP/2 h2c)
+
+**Tab 1 – Chạy gRPC Server:**
+```powershell
+cd "d:\AuctionSystem_Practice\tuần 5"
+dotnet run --project src/AuctionGrpcService/AuctionGrpcService.csproj --urls http://localhost:5200
+```
+
+**Tab 2 – Chạy Console Client (kiểm thử 4 phép tính, chia 0, deadline, cancellation):**
+```powershell
+cd "d:\AuctionSystem_Practice\tuần 5"
+dotnet run --project src/AuctionGrpcClient/AuctionGrpcClient.csproj -- http://localhost:5200
+```
+
+---
+
+## 8. Bài 6.2 – RabbitMQ Queue & Worker (`tuần 6`)
+
+- **Solution:** `tuần 6/AuctionMessaging.slnx`
+- **Contract dùng chung:** `tuần 6/src/AuctionMessaging.Contracts/Messages.cs` (`QueueNames.TaskQueue = "auction.task.queue"`, `AuctionTaskMessage`)
+- **Sender:** `tuần 6/src/AuctionTaskSender/Program.cs` (`RabbitMQ.Client 7.3.1`, hỗ trợ cờ `--bad-json`)
+- **Worker:** `tuần 6/src/AuctionTaskWorker/Program.cs` (`RabbitMQ.Client 7.3.1`, hỗ trợ `--delay-ms <ms>` và `--test-requeue-once`)
+
+### Chạy 3 terminal (Docker RabbitMQ, Worker, Sender)
+
+**Tab 1 – Khởi động RabbitMQ (mở Docker Desktop trước):**
+```powershell
+docker run --name demo-rabbitmq --rm -p 5672:5672 -p 15672:15672 rabbitmq:3-management
+```
+*(Truy cập giao diện quản trị tại `http://localhost:15672`, đăng nhập `guest` / `guest`.)*
+
+**Tab 2 – Chạy Worker:**
+```powershell
+cd "d:\AuctionSystem_Practice\tuần 6"
+dotnet run --project src/AuctionTaskWorker/AuctionTaskWorker.csproj
+```
+
+**Tab 3 – Chạy Sender:**
+```powershell
+cd "d:\AuctionSystem_Practice\tuần 6"
+dotnet run --project src/AuctionTaskSender/AuctionTaskSender.csproj
+```
+
+### Cờ hỗ trợ kiểm thử nhanh (Bước 10 & 11)
+
+- Gửi JSON lỗi để test `BasicNackAsync(..., requeue: false)`: `dotnet run --project src/AuctionTaskSender/AuctionTaskSender.csproj -- --bad-json`
+- Test lỗi tạm thời & giao lại 1 lần (`requeue: true`): `dotnet run --project src/AuctionTaskWorker/AuctionTaskWorker.csproj -- --test-requeue-once`
+- Giữ trạng thái `Unacked` 10 giây để test dừng worker trước khi `ack`: `dotnet run --project src/AuctionTaskWorker/AuctionTaskWorker.csproj -- --delay-ms 10000`
